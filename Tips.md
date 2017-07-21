@@ -1,0 +1,1 @@
+// general rules fo thumb
