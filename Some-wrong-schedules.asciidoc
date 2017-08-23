@@ -1,6 +1,6 @@
 **Scenario1:**
 
-output -> producer, grayscale -> consumer
+grayscale -> producer, paytm -> consumer
 
     output
         .hexagon()
