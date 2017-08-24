@@ -20,4 +20,31 @@ The following code bounds the range of values that _f_ is computed over to the i
 
 Note that in mathematics, this is equivalent to saying that the _domain_ of the function is the interval (1, 8).
 
- associated with it, which is described by the _halide_buffer_t class. We live in the real world where memory is finite. So we need to bound
+Like we said earlier in this article, each Func is "backed" by storage to hold the resulting values that are computed for the _Func_. Think of this to be a computed image. Halide stores information about this "image" in an object of type _halide_buffer_t_. This object holds information about the location of the storage allocated for the _Func_ and the size of its _dimensions_. Each dimension is described by 3 parameters - min, extent & stride.
+
+_min_ -> this is the coordinate of the first element allocated in memory.
+_extent_ -> The number of elements/pixels in this dimension
+_stride_ -> The number of elements between two consecutive elements in this dimension.
+
+Most of the time, for a two dimensional (grayscale) image we'll have the following values for the x and y dimensions
+    
+    min = 0; extent = width; stride = 1;  // x dimension
+    min = 0; extent = height; stride = width; // y dimension
+
+Sometimes, however, we need to make sure that we allocate memory such that every row starts at an aligned address. This means over allocating in the x dimensions such that each new row starts at an address that is a multiple of the vector size. This is especially true on HVX. We do that like so
+
+    int y_stride = (width + vlen-1) & (-vlen); // Assume vlen is 128 (HVX 128 byte mode)
+    min = 0; extent = width; stride = 1;  // x dimension
+    min = 0; extent = height; stride = y_stride; // y dimension
+     
+Also, sometimes we may want to leave the boundary of the output untouched. This can be done by changing the bounds over which the _Func_ for the output is computed. So, for the _Func_ _f_ above, if we do the following, we'll ensure that the first and last elements in storage are never overwritten
+
+    f.bound(x, 1, 8);
+    f.dim(0).set_min(0); f.dim(0).set_stride(1); f.dim(0).set_extent(9); 
+
+_f_ is computed only from _f(1)_ to _f(8)_ and the first element in the _halide_buffer_t buffer that backs _f_ corresponds to element 0, i.e. _f(0)_ which we do not compute.
+
+The address in memory for _g(x, y)_ is computed as
+     
+    g + ((x - x.min)*x.stride + (y-y.min)*y.stride)*sizeof(element_type);
+
